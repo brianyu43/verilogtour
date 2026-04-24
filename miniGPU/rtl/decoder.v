@@ -25,6 +25,10 @@
 //    1010 JAL  rd,  imm         : rd <- pc+1;  pc <- pc + sext(imm)
 //    1011 JALR rd,  rs1, imm    : rd <- pc+1;  pc <- rs1 + sext(imm)
 //
+//  Opcode additions (v2: warp shuffle)
+//  ------------------------------------
+//    1100 SHFL rd, rs1, imm     : rd[lane] <- rs1[lane ^ imm[1:0]]
+//
 //  v1 divergence policy: "uniform branches only" — all lanes must produce the
 //  same branch decision. Runtime violations are undefined (later versions will
 //  add execution masks).
@@ -47,6 +51,7 @@
 //    branch_eq_expected : BEQ=1, BNE=0. 분기 성립 조건 판단용.
 //    is_jump            : JAL or JALR (무조건 분기; rd에 link 저장)
 //    is_jalr            : JALR 전용 (target = rs1 + imm 대신 pc-relative)
+//    is_shfl            : SHFL crossbar write-back 사용
 //=============================================================================
 module decoder (
     input  wire [31:0] instr,
@@ -69,7 +74,8 @@ module decoder (
     output reg         is_branch,          // BEQ or BNE
     output reg         branch_eq_expected, // 1 for BEQ, 0 for BNE
     output reg         is_jump,            // JAL or JALR
-    output reg         is_jalr             // JALR (target from rs1+imm)
+    output reg         is_jalr,            // JALR (target from rs1+imm)
+    output reg         is_shfl             // SHFL (write-back from lane crossbar)
 );
 
     // ---- Field extraction (pure wire) ----
@@ -92,6 +98,7 @@ module decoder (
     localparam [3:0] OP_BNE    = 4'b1001;   // v1
     localparam [3:0] OP_JAL    = 4'b1010;   // v1
     localparam [3:0] OP_JALR   = 4'b1011;   // v1
+    localparam [3:0] OP_SHFL   = 4'b1100;   // v2
     localparam [3:0] OP_HALT   = 4'b1111;
 
     // ---- ALU op encodings (ALU looks at alu_op[1:0]) ----
@@ -114,6 +121,7 @@ module decoder (
         branch_eq_expected = 1'b0;
         is_jump            = 1'b0;
         is_jalr            = 1'b0;
+        is_shfl            = 1'b0;
 
         case (opcode)
             OP_ADD: begin
@@ -168,6 +176,12 @@ module decoder (
                 reg_we  = 1'b1;
                 is_jump = 1'b1;
                 is_jalr = 1'b1;
+            end
+            OP_SHFL: begin
+                // v2 warp shuffle. Top-level crossbar computes the source lane;
+                // lane write-back mux selects the crossbar result.
+                reg_we  = 1'b1;
+                is_shfl = 1'b1;
             end
             OP_HALT: begin
                 is_halt = 1'b1;

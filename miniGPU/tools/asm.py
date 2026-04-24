@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""miniGPU v1 assembler.
+"""miniGPU assembler.
 
 Converts a small line-oriented assembly syntax into the 32-bit hex program
 format consumed by Verilog $readmemh.
@@ -27,6 +27,7 @@ OPCODES: dict[str, int] = {
     "BNE": 0x9,
     "JAL": 0xA,
     "JALR": 0xB,
+    "SHFL": 0xC,
     "HALT": 0xF,
 }
 
@@ -212,6 +213,13 @@ def encode(inst: Instruction, labels: dict[str, int]) -> int:
         return pack(op, rd=rd, imm=imm)
 
     if m == "JALR":
+        expect_operands(inst, 3)
+        rd = parse_register(inst.operands[0], inst.lineno)
+        rs1 = parse_register(inst.operands[1], inst.lineno)
+        imm = require_imm16(parse_int(inst.operands[2], inst.lineno), inst.lineno)
+        return pack(op, rd=rd, rs1=rs1, imm=imm)
+
+    if m == "SHFL":
         expect_operands(inst, 3)
         rd = parse_register(inst.operands[0], inst.lineno)
         rs1 = parse_register(inst.operands[1], inst.lineno)

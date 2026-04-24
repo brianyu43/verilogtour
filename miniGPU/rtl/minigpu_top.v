@@ -54,8 +54,8 @@ module minigpu_top #(
     wire        reg_we, mem_we, mem_re;
     wire [3:0]  alu_op;
     wire        use_imm, is_movlid, is_halt;
-    // v1 control-flow signals
-    wire        is_branch, branch_eq_expected, is_jump, is_jalr;
+    // v1/v2 control-flow + lane-crossbar signals
+    wire        is_branch, branch_eq_expected, is_jump, is_jalr, is_shfl;
 
     decoder u_dec (
         .instr              (instr),
@@ -74,7 +74,8 @@ module minigpu_top #(
         .is_branch          (is_branch),
         .branch_eq_expected (branch_eq_expected),
         .is_jump            (is_jump),
-        .is_jalr            (is_jalr)
+        .is_jalr            (is_jalr),
+        .is_shfl            (is_shfl)
     );
 
     // ---- 공통 게이트 (rst/halted 동안 write 억제) ----
@@ -87,6 +88,9 @@ module minigpu_top #(
     wire        lane_mem_we    [0:NUM_LANES-1];
     // v1: per-lane branch comparison outputs
     wire        lane_branch_eq [0:NUM_LANES-1];
+    // v2: lane-local rs1 values exported to the SHFL crossbar
+    wire [31:0] lane_rs1_data  [0:NUM_LANES-1];
+    wire [31:0] lane_shfl_data [0:NUM_LANES-1];
 
     // v1: link value (PC+1) broadcast to all lanes for JAL/JALR write-back
     wire [31:0] link_val = {24'd0, pc + 8'd1};
@@ -127,11 +131,35 @@ module minigpu_top #(
                 .is_mem_re (mem_re),
                 .is_jump   (is_jump),
                 .link_val  (link_val),
+                .is_shfl   (is_shfl),
+                .shfl_rdata(lane_shfl_data[i]),
                 .mem_rdata (lane_mem_rdata[i]),
                 .mem_addr  (lane_mem_addr [i]),
                 .mem_wdata (lane_mem_wdata[i]),
+                .rf_rs1_data(lane_rs1_data[i]),
                 .branch_eq (lane_branch_eq[i])
             );
+        end
+    endgenerate
+
+    // ---- v2: 4-lane XOR SHFL crossbar ----
+    //   SHFL rd, rs1, imm:
+    //     lane i writes rs1_data from lane (i ^ imm[1:0]).
+    //
+    //   This is deliberately a fixed 4-lane crossbar because miniGPU's warp
+    //   size is 4. The muxes are always present; is_shfl only selects them in
+    //   each lane's write-back mux.
+    genvar s;
+    generate
+        for (s = 0; s < NUM_LANES; s = s + 1) begin : shfl_xbar
+            localparam [1:0] THIS_LANE = s;
+            wire [1:0] src_lane = THIS_LANE ^ imm_ext[1:0];
+
+            assign lane_shfl_data[s] =
+                  (src_lane == 2'd0) ? lane_rs1_data[0]
+                : (src_lane == 2'd1) ? lane_rs1_data[1]
+                : (src_lane == 2'd2) ? lane_rs1_data[2]
+                                     : lane_rs1_data[3];
         end
     endgenerate
 

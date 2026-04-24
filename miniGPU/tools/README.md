@@ -1,6 +1,6 @@
 # miniGPU Tools
 
-## `asm.py` — miniGPU v1 assembler
+## `asm.py` — miniGPU assembler
 
 `asm.py` converts a small assembly syntax into the 32-bit `.hex` files loaded by
 `$readmemh`.
@@ -25,6 +25,7 @@ BEQ    R2, R0, done
 BNE    R2, R0, loop
 JAL    R7, subroutine
 JALR   R0, R7, 0
+SHFL   R3, R2, 1
 HALT
 ```
 
@@ -33,6 +34,7 @@ Notes:
 - Immediates accept decimal, hex (`0x10`), and negative values.
 - `BEQ`, `BNE`, and `JAL` labels assemble to `target_pc - current_pc`.
 - `ST Rsrc, Rbase, imm` encodes `rd=0`, `rs1=Rbase`, `rs2=Rsrc`.
+- `SHFL Rdst, Rsrc, imm` uses XOR lane selection: `src_lane = lane_id ^ imm[1:0]`.
 
 `make asm-check` assembles all tracked `.s` programs and compares the generated
 instruction words against the checked-in `.hex` files.

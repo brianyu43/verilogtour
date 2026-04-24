@@ -16,7 +16,7 @@ $(WAVES):
 	@mkdir -p $(WAVES)
 
 # ---- Assembler round-trip checks -------------------------------------------
-ASM_PROGRAMS := scalar_sum movlid_test vector_add branch_countdown jal_jalr_test
+ASM_PROGRAMS := scalar_sum movlid_test vector_add branch_countdown jal_jalr_test shfl_reduce
 ASM_CHECK_HEX := $(patsubst %,$(BUILD)/asm/%.hex,$(ASM_PROGRAMS))
 
 $(BUILD)/asm:
@@ -95,6 +95,16 @@ jal: | $(BUILD) $(WAVES)
 waves-jal:
 	gtkwave $(WAVES)/jal.vcd &
 
+# ---- v2: XOR SHFL reduction test ------------------------------------------
+shfl: | $(BUILD) $(WAVES)
+	iverilog $(IVFLAGS) -o $(BUILD)/tb_shfl tb/tb_shfl.v \
+		rtl/minigpu_top.v rtl/lane.v rtl/dmem.v rtl/imem.v rtl/decoder.v \
+		rtl/regfile.v rtl/alu.v
+	vvp $(BUILD)/tb_shfl
+
+waves-shfl:
+	gtkwave $(WAVES)/shfl.vcd &
+
 # ---- Phase 4: Full SIMT + DMEM + Vector Add --------------------------------
 minigpu: | $(BUILD) $(WAVES)
 	iverilog $(IVFLAGS) -o $(BUILD)/tb_minigpu tb/tb_minigpu.v \
@@ -120,6 +130,12 @@ minigpu-flat: flat | $(BUILD) $(WAVES)
 		rtl_flat/decoder.v rtl_flat/regfile.v rtl_flat/alu.v
 	vvp $(BUILD)/tb_minigpu_flat
 
+shfl-flat: flat | $(BUILD) $(WAVES)
+	iverilog $(IVFLAGS) -o $(BUILD)/tb_shfl_flat tb/tb_shfl.v \
+		rtl_flat/minigpu_top.v rtl_flat/lane.v rtl_flat/dmem.v rtl_flat/imem.v \
+		rtl_flat/decoder.v rtl_flat/regfile.v rtl_flat/alu.v
+	vvp $(BUILD)/tb_shfl_flat
+
 # Yosys synthesis schematics
 yosys-top: flat
 	yosys -q -p "read_verilog -sv rtl_flat/alu.v rtl_flat/regfile.v rtl_flat/imem.v rtl_flat/decoder.v rtl_flat/dmem.v rtl_flat/lane.v rtl_flat/minigpu_top.v; hierarchy -top minigpu_top; proc; opt; show -format dot -prefix docs/figures/yosys_minigpu_top -viewer false"
@@ -138,4 +154,4 @@ waves-counter:
 clean:
 	rm -rf $(BUILD)/* $(WAVES)/*.vcd
 
-.PHONY: counter alu regfile decoder scalar simt minigpu branch jal asm-check flat minigpu-flat yosys-top waves-counter waves-alu waves-regfile waves-scalar waves-simt waves-minigpu waves-branch waves-jal clean
+.PHONY: counter alu regfile decoder scalar simt minigpu branch jal shfl asm-check flat minigpu-flat shfl-flat yosys-top waves-counter waves-alu waves-regfile waves-scalar waves-simt waves-minigpu waves-branch waves-jal waves-shfl clean

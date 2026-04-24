@@ -3,7 +3,7 @@
 //
 //  Per opcode: 대표 instr 한 개를 넣고 (reg_we, mem_we, mem_re, alu_op,
 //  use_imm, is_movlid, is_halt, is_branch, branch_eq_expected, is_jump,
-//  is_jalr) 묶음이 기대대로 나오는지 검사.
+//  is_jalr, is_shfl) 묶음이 기대대로 나오는지 검사.
 //=============================================================================
 `timescale 1ns/1ps
 
@@ -15,8 +15,8 @@ module tb_decoder;
     wire [31:0] imm_ext;
     wire        reg_we, mem_we, mem_re, use_imm, is_movlid, is_halt;
     wire [3:0]  alu_op;
-    // v1 additions
-    wire        is_branch, branch_eq_expected, is_jump, is_jalr;
+    // v1/v2 additions
+    wire        is_branch, branch_eq_expected, is_jump, is_jalr, is_shfl;
 
     decoder u_dut (
         .instr              (instr),
@@ -35,13 +35,14 @@ module tb_decoder;
         .is_branch          (is_branch),
         .branch_eq_expected (branch_eq_expected),
         .is_jump            (is_jump),
-        .is_jalr            (is_jalr)
+        .is_jalr            (is_jalr),
+        .is_shfl            (is_shfl)
     );
 
     integer errors = 0;
 
     // Expected signal bundle — v0 fields + v1 control-flow fields.
-    // e_is_branch / e_bx_eq / e_is_jump / e_is_jalr default to 0 for v0 ops.
+    // SHFL is checked separately below; this task expects is_shfl=0.
     task check(input [255:0] tag,
                input         e_reg_we,
                input         e_mem_we,
@@ -66,19 +67,20 @@ module tb_decoder;
                 is_branch          !== e_is_branch  ||
                 branch_eq_expected !== e_bx_eq      ||
                 is_jump            !== e_is_jump    ||
-                is_jalr            !== e_is_jalr) begin
+                is_jalr            !== e_is_jalr    ||
+                is_shfl            !== 1'b0) begin
                 $display("[FAIL] %0s:", tag);
-                $display("   got    we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b bxe=%b j=%b jr=%b",
+                $display("   got    we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b bxe=%b j=%b jr=%b shfl=%b",
                          reg_we, mem_we, mem_re, alu_op, use_imm, is_movlid, is_halt,
-                         is_branch, branch_eq_expected, is_jump, is_jalr);
-                $display("   expect we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b bxe=%b j=%b jr=%b",
+                         is_branch, branch_eq_expected, is_jump, is_jalr, is_shfl);
+                $display("   expect we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b bxe=%b j=%b jr=%b shfl=0",
                          e_reg_we, e_mem_we, e_mem_re, e_alu_op, e_use_imm, e_is_movlid, e_is_halt,
                          e_is_branch, e_bx_eq, e_is_jump, e_is_jalr);
                 errors = errors + 1;
             end else begin
-                $display("[ OK ] %0s: we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b bxe=%b j=%b jr=%b",
+                $display("[ OK ] %0s: we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b bxe=%b j=%b jr=%b shfl=%b",
                          tag, reg_we, mem_we, mem_re, alu_op, use_imm, is_movlid, is_halt,
-                         is_branch, branch_eq_expected, is_jump, is_jalr);
+                         is_branch, branch_eq_expected, is_jump, is_jalr, is_shfl);
             end
         end
     endtask
@@ -154,6 +156,25 @@ module tb_decoder;
         instr = 32'hB520_0000;
         check("JALR",   1, 0, 0, 4'b0000, 0, 0, 0,  0, 0, 1, 1);
 
+        // ============ v2 opcodes ============
+
+        // SHFL R3, R2, 1  (rd=R3, rs1=R2, imm selects XOR lane)
+        // opcode=C=1100, rd=3, rs1=2, rs2=0, imm=1
+        instr = 32'hC320_0001;
+        #1;
+        if (reg_we !== 1'b1 || mem_we !== 1'b0 || mem_re !== 1'b0 ||
+            alu_op !== 4'b0000 || use_imm !== 1'b0 || is_movlid !== 1'b0 ||
+            is_halt !== 1'b0 || is_branch !== 1'b0 || is_jump !== 1'b0 ||
+            is_jalr !== 1'b0 || is_shfl !== 1'b1) begin
+            $display("[FAIL] SHFL:");
+            $display("   got we=%b mw=%b mr=%b alu=%b ui=%b ml=%b h=%b br=%b j=%b jr=%b shfl=%b",
+                     reg_we, mem_we, mem_re, alu_op, use_imm, is_movlid, is_halt,
+                     is_branch, is_jump, is_jalr, is_shfl);
+            errors = errors + 1;
+        end else begin
+            $display("[ OK ] SHFL: we=1 mw=0 mr=0 alu=0000 ui=0 ml=0 h=0 br=0 j=0 jr=0 shfl=1");
+        end
+
         // ============ Field extraction spot-check ============
 
         // ADDI R5, R3, -1 → signed imm sign-extension
@@ -177,10 +198,10 @@ module tb_decoder;
             $display("[ OK ] field-extract BEQ neg-imm: imm_ext=0xFFFF_FF00 (sign-extended -256)");
         end
 
-        // ============ Undefined opcode defaults (e.g. 1100..1110) ============
+        // ============ Undefined opcode defaults (e.g. 1101..1110) ============
 
-        instr = 32'hC000_0000;  // opcode=1100, undefined
-        check("undef_C", 0, 0, 0, 4'b0000, 0, 0, 0,  0, 0, 0, 0);
+        instr = 32'hD000_0000;  // opcode=1101, undefined
+        check("undef_D", 0, 0, 0, 4'b0000, 0, 0, 0,  0, 0, 0, 0);
 
         instr = 32'hE000_0000;  // opcode=1110, undefined
         check("undef_E", 0, 0, 0, 4'b0000, 0, 0, 0,  0, 0, 0, 0);

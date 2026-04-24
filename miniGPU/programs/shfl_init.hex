@@ -1,0 +1,16 @@
+// programs/shfl_init.hex — DMEM initial data for shfl_reduce.hex
+//
+// Input values: {1,2,3,4} at DMEM[0..3].
+// Output slots: DMEM[16..19].
+//
+@00
+00000001
+00000002
+00000003
+00000004
+
+@10
+00000000
+00000000
+00000000
+00000000

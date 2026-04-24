@@ -57,8 +57,8 @@ module scalar_core (
     wire        reg_we, mem_we, mem_re;
     wire [3:0]  alu_op;
     wire        use_imm, is_movlid, is_halt;
-    // v1 control-flow signals
-    wire        is_branch, branch_eq_expected, is_jump, is_jalr;
+    // v1/v2 control-flow signals
+    wire        is_branch, branch_eq_expected, is_jump, is_jalr, is_shfl;
 
     decoder u_dec (
         .instr              (instr),
@@ -77,7 +77,8 @@ module scalar_core (
         .is_branch          (is_branch),
         .branch_eq_expected (branch_eq_expected),
         .is_jump            (is_jump),
-        .is_jalr            (is_jalr)
+        .is_jalr            (is_jalr),
+        .is_shfl            (is_shfl)
     );
 
     // ---- Register file ----
@@ -112,8 +113,10 @@ module scalar_core (
     wire [31:0] link_val = {24'd0, pc + 8'd1};
 
     // ---- Write-back mux ----
-    //   우선순위: JUMP > MOVLID > ALU (LD는 Phase 4에서)
+    //   우선순위: JUMP > SHFL > MOVLID > ALU (LD는 Phase 4에서)
+    //   scalar SHFL degenerates to reading the single lane's rs1 value.
     assign rd_data = is_jump   ? link_val
+                   : is_shfl   ? rs1_data
                    : is_movlid ? LANE_ID
                                : alu_y;
 

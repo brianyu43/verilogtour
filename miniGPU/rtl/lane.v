@@ -21,6 +21,8 @@
 //      is_movlid                      : write-back source를 LANE_ID로
 //      is_jump       (v1)             : JAL/JALR일 때 write-back을 link_val로
 //      link_val      (v1)             : PC+1 값 (top이 계산해 broadcast)
+//      is_shfl       (v2)             : write-back을 shfl_rdata로
+//      shfl_rdata    (v2)             : top의 lane crossbar가 선택한 값
 //
 //    (per-lane, DMEM 인터페이스 — Phase 3에선 미사용, Phase 4에서 활성화)
 //      mem_rdata [31:0]               : DMEM이 이 lane에 반환한 read data
@@ -28,6 +30,7 @@
 //      mem_addr  [31:0]               : 이 lane이 접근할 DMEM 주소 (= rs1+imm)
 //                                        v1 비고: JALR 타겟 계산에도 재사용됨
 //      mem_wdata [31:0]               : 이 lane이 쓸 data (= rs2)
+//      rf_rs1_data [31:0]             : v2 SHFL crossbar source로 top에 노출
 //
 //    (per-lane, branch 결과 — v1에서 추가)
 //      branch_eq                      : rs1 == rs2 (1-bit, top이 BEQ/BNE 판정에 사용)
@@ -60,10 +63,15 @@ module lane #(
     input  wire        is_jump,      // JAL/JALR일 때 write-back src = link_val
     input  wire [31:0] link_val,     // top이 broadcast하는 PC+1
 
+    // ---- v2 warp-shuffle additions ----
+    input  wire        is_shfl,      // SHFL일 때 write-back src = shfl_rdata
+    input  wire [31:0] shfl_rdata,   // selected source lane's rs1_data
+
     // ---- Per-lane DMEM interface (Phase 4에서 활성화) ----
     input  wire [31:0] mem_rdata,
     output wire [31:0] mem_addr,     // rs1+imm (DMEM addr / JALR target 공용)
     output wire [31:0] mem_wdata,
+    output wire [31:0] rf_rs1_data,  // exposed for top-level SHFL crossbar
 
     // ---- v1 branch compare output ----
     output wire        branch_eq     // rs1_data == rs2_data
@@ -96,10 +104,11 @@ module lane #(
     );
 
     // ---- Write-back mux ----
-    //   우선순위: JUMP > MOVLID > LD > ALU
+    //   우선순위: JUMP > SHFL > MOVLID > LD > ALU
     //   (JAL/JALR은 모두 rd <- pc+1 이므로 최상위. MOVLID는 lane-local 상수.
     //    LD는 DMEM read 결과. 나머지는 ALU 결과.)
     assign rd_data = is_jump    ? link_val
+                   : is_shfl    ? shfl_rdata
                    : is_movlid  ? LANE_ID
                    : is_mem_re  ? mem_rdata
                                 : alu_y;
@@ -110,6 +119,7 @@ module lane #(
     //   v1: 이 값은 JALR 타겟 계산에도 재사용됨 (top에서 is_jalr일 때 PC source).
     assign mem_addr  = rs1_data + imm_ext;
     assign mem_wdata = rs2_data;
+    assign rf_rs1_data = rs1_data;
 
     // ---- v1: per-lane branch comparison ----
     //   BEQ/BNE 판정을 top이 내릴 때 사용. 모든 lane의 branch_eq가 같아야 함

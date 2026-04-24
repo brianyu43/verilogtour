@@ -11,9 +11,10 @@ concrete at the RTL, simulation, synthesis, and layout levels.
 
 - v0: complete integer SIMT core with `MOVLID`, ALU ops, load/store, and `HALT`
 - v1: `BEQ`, `BNE`, `JAL`, and `JALR` tested, including call/return
+- v2: `SHFL` XOR lane crossbar tested with a 4-lane reduction kernel
 - Assembler available for `.s -> .hex` program generation and round-trip checks
 - Passing simulations for counter, ALU, regfile, decoder, scalar core, SIMT,
-  vector add, branch countdown, and JAL/JALR call-return
+  vector add, branch countdown, JAL/JALR call-return, and SHFL reduction
 - Yosys-friendly flattened RTL is generated from canonical RTL by
   `miniGPU/tools/unpack2pack.py`
 - OpenLane/Sky130 configs and comparison notes are included under
@@ -33,9 +34,11 @@ make simt
 make minigpu
 make branch
 make jal
+make shfl
 make asm-check
 make flat
 make minigpu-flat
+make shfl-flat
 make yosys-top
 ```
 
