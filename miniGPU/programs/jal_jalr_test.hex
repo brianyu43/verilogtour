@@ -1,0 +1,32 @@
+// programs/jal_jalr_test.hex — v1 JAL/JALR call-return test
+//
+// Each lane calls a tiny subroutine that computes R2 = lane_id * 3, then
+// returns via JALR. After return, main computes R3 = R2 * 2.
+//
+// Expected:
+//   R7 per lane = 2             (return PC)
+//   R2 per lane = {0, 3, 6, 9}  (lane_id * 3)
+//   R3 per lane = {0, 6, 12, 18}
+//   final PC    = 3             (HALT address)
+//
+// Pseudo-assembly:
+//          MOVLID R1
+//          JAL    R7, triple     ; pc=1 -> pc=5, R7=2
+//  after:  ADD    R3, R2, R2     ; R3 = 2 * R2
+//          HALT
+//          NOP                   ; padding, should be skipped
+//  triple: ADD    R2, R1, R1     ; R2 = 2 * lane_id
+//          ADD    R2, R2, R1     ; R2 = 3 * lane_id
+//          JALR   R0, R7, 0      ; return to pc=2, discard link in R0
+//
+// PC execution trace:
+//   0 -> 1 -> 5 -> 6 -> 7 -> 2 -> 3
+//
+71000000 // PC=0: MOVLID R1
+A7000004 // PC=1: JAL    R7, +4       ; target PC=5, link=2
+13220000 // PC=2: ADD    R3, R2, R2   ; after return
+F0000000 // PC=3: HALT
+00000000 // PC=4: NOP                 ; skipped padding
+12110000 // PC=5: ADD    R2, R1, R1   ; triple: R2 = 2*R1
+12210000 // PC=6: ADD    R2, R2, R1   ; R2 = 3*R1
+B0700000 // PC=7: JALR   R0, R7, 0    ; return

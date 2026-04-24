@@ -7,12 +7,32 @@
 IVFLAGS  = -g2012 -Wall
 BUILD    = build
 WAVES    = waves
+ASM      = python3 tools/asm.py
 
 # ---- 공통 디렉토리 보장 -----------------------------------------------------
 $(BUILD):
 	@mkdir -p $(BUILD)
 $(WAVES):
 	@mkdir -p $(WAVES)
+
+# ---- Assembler round-trip checks -------------------------------------------
+ASM_PROGRAMS := scalar_sum movlid_test vector_add branch_countdown jal_jalr_test
+ASM_CHECK_HEX := $(patsubst %,$(BUILD)/asm/%.hex,$(ASM_PROGRAMS))
+
+$(BUILD)/asm:
+	@mkdir -p $(BUILD)/asm
+
+$(BUILD)/asm/%.hex: programs/%.s tools/asm.py | $(BUILD)/asm
+	$(ASM) $< -o $@
+
+asm-check: $(ASM_CHECK_HEX)
+	@for p in $(ASM_PROGRAMS); do \
+		echo "asm-check $$p"; \
+		awk '/^[[:xdigit:]]{8}/ { print toupper(substr($$0, 1, 8)) }' programs/$$p.hex > $(BUILD)/asm/$$p.expected; \
+		awk '/^[[:xdigit:]]{8}/ { print toupper(substr($$0, 1, 8)) }' $(BUILD)/asm/$$p.hex > $(BUILD)/asm/$$p.actual; \
+		diff -u $(BUILD)/asm/$$p.expected $(BUILD)/asm/$$p.actual || exit 1; \
+	done
+	@echo "==== TEST PASSED (asm-check) ===="
 
 # ---- Phase 0: counter ------------------------------------------------------
 counter: | $(BUILD) $(WAVES)
@@ -65,6 +85,16 @@ branch: | $(BUILD) $(WAVES)
 waves-branch:
 	gtkwave $(WAVES)/branch.vcd &
 
+# ---- v1: JAL/JALR call-return test ----------------------------------------
+jal: | $(BUILD) $(WAVES)
+	iverilog $(IVFLAGS) -o $(BUILD)/tb_jal tb/tb_jal.v \
+		rtl/minigpu_top.v rtl/lane.v rtl/dmem.v rtl/imem.v rtl/decoder.v \
+		rtl/regfile.v rtl/alu.v
+	vvp $(BUILD)/tb_jal
+
+waves-jal:
+	gtkwave $(WAVES)/jal.vcd &
+
 # ---- Phase 4: Full SIMT + DMEM + Vector Add --------------------------------
 minigpu: | $(BUILD) $(WAVES)
 	iverilog $(IVFLAGS) -o $(BUILD)/tb_minigpu tb/tb_minigpu.v \
@@ -108,4 +138,4 @@ waves-counter:
 clean:
 	rm -rf $(BUILD)/* $(WAVES)/*.vcd
 
-.PHONY: counter alu regfile decoder scalar simt minigpu branch flat minigpu-flat yosys-top waves-counter waves-alu waves-regfile waves-scalar waves-simt waves-minigpu waves-branch clean
+.PHONY: counter alu regfile decoder scalar simt minigpu branch jal asm-check flat minigpu-flat yosys-top waves-counter waves-alu waves-regfile waves-scalar waves-simt waves-minigpu waves-branch waves-jal clean

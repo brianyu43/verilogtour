@@ -138,9 +138,9 @@ module minigpu_top #(
     // ---- v1 PC next-value logic ----
     //   Priority (highest first):
     //     halted                  -> freeze
-    //     is_branch & taken       -> pc + imm
     //     is_jump  & is_jalr      -> rs1 + imm  (lane[0].mem_addr — uniform)
     //     is_jump  & ~is_jalr     -> pc + imm   (JAL pc-relative)
+    //     is_branch & taken       -> pc + imm
     //     otherwise               -> pc + 1
     //
     //   Uniform-branch policy: branch_taken uses lane[0]'s branch_eq.

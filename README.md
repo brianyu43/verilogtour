@@ -10,9 +10,10 @@ concrete at the RTL, simulation, synthesis, and layout levels.
 ## Current Status
 
 - v0: complete integer SIMT core with `MOVLID`, ALU ops, load/store, and `HALT`
-- v1: branch/jump datapath added with `BEQ`, `BNE`, `JAL`, and `JALR`
+- v1: `BEQ`, `BNE`, `JAL`, and `JALR` tested, including call/return
+- Assembler available for `.s -> .hex` program generation and round-trip checks
 - Passing simulations for counter, ALU, regfile, decoder, scalar core, SIMT,
-  vector add, and branch countdown
+  vector add, branch countdown, and JAL/JALR call-return
 - Yosys-friendly flattened RTL is generated from canonical RTL by
   `miniGPU/tools/unpack2pack.py`
 - OpenLane/Sky130 configs and comparison notes are included under
@@ -31,6 +32,8 @@ make scalar
 make simt
 make minigpu
 make branch
+make jal
+make asm-check
 make flat
 make minigpu-flat
 make yosys-top
@@ -44,8 +47,8 @@ Expected result: each simulation target prints `TEST PASSED`.
 miniGPU/
   rtl/        canonical Verilog-2012 RTL
   tb/         Icarus Verilog testbenches
-  programs/   hand-encoded program hex files
-  tools/      unpacked-array-port flattener for Yosys/OpenLane
+  programs/   assembly sources, program hex files, and data hex files
+  tools/      assembler and unpacked-array-port flattener
   docs/       Verilog notes and generated architecture figures
   openlane/   Sky130/OpenLane configs, screenshots, and reports
 ```
@@ -53,6 +56,7 @@ miniGPU/
 ## Toolchain
 
 - Icarus Verilog (`iverilog`, `vvp`) for simulation
+- Python 3 for assembler and RTL flattening tools
 - Yosys and Graphviz for synthesis schematics
 - OpenLane/Sky130 for physical layout experiments
 - GTKWave for VCD inspection

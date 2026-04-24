@@ -1,4 +1,43 @@
-# `unpack2pack.py` — Verilog unpacked-array port flattener
+# miniGPU Tools
+
+## `asm.py` — miniGPU v1 assembler
+
+`asm.py` converts a small assembly syntax into the 32-bit `.hex` files loaded by
+`$readmemh`.
+
+```bash
+python3 tools/asm.py programs/vector_add.s -o build/asm/vector_add.hex
+make asm-check
+```
+
+Supported instructions:
+
+```asm
+NOP
+ADD    R3, R1, R2
+SUB    R3, R1, R2
+MUL    R3, R1, R2
+ADDI   R2, R0, -1
+LD     R2, R1, 16
+ST     R4, R1, 32
+MOVLID R1
+BEQ    R2, R0, done
+BNE    R2, R0, loop
+JAL    R7, subroutine
+JALR   R0, R7, 0
+HALT
+```
+
+Notes:
+- Registers are `R0..R7`.
+- Immediates accept decimal, hex (`0x10`), and negative values.
+- `BEQ`, `BNE`, and `JAL` labels assemble to `target_pc - current_pc`.
+- `ST Rsrc, Rbase, imm` encodes `rd=0`, `rs1=Rbase`, `rs2=Rsrc`.
+
+`make asm-check` assembles all tracked `.s` programs and compares the generated
+instruction words against the checked-in `.hex` files.
+
+## `unpack2pack.py` — Verilog unpacked-array port flattener
 
 > Source-to-source transformer that rewrites unpacked array ports and wires
 > into packed-vector equivalents, for yosys/OpenLane compatibility.
