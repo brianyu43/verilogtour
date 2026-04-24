@@ -1,0 +1,24 @@
+// programs/scalar_sum.hex — Phase 2 scalar core test
+//
+// Compute R1 = 0 + 1 + 2 + 3 + 4 + 5 = 15 (0xF)
+// Unrolled because miniGPU-v0 has no branches.
+//
+// Instruction layout:
+//   [31:28] opcode | [27:24] rd | [23:20] rs1 | [19:16] rs2(unused) | [15:0] imm16
+//   opcode 0100 = ADDI,  1111 = HALT
+//
+// Hex digit breakdown:
+//   4 1 0 0 0 0 0 0
+//   | | | | \_____/
+//   | | | |   imm=0
+//   | | | +-- rs2=0 (unused)
+//   | | +---- rs1=R0
+//   | +------ rd =R1
+//   +-------- opcode=ADDI
+41000000 // ADDI R1, R0, 0    ; R1 = 0
+41100001 // ADDI R1, R1, 1    ; R1 = 1
+41100002 // ADDI R1, R1, 2    ; R1 = 3
+41100003 // ADDI R1, R1, 3    ; R1 = 6
+41100004 // ADDI R1, R1, 4    ; R1 = 10
+41100005 // ADDI R1, R1, 5    ; R1 = 15
+F0000000 // HALT

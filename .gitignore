@@ -1,0 +1,24 @@
+.DS_Store
+
+# Local agent/project briefing notes; keep out of public repo
+miniGPU/HANDOFF.md
+miniGPU_verilog_lesson_plan.md
+
+# Local simulation outputs
+miniGPU/build/
+miniGPU/waves/*.vcd
+
+# Generated from miniGPU/rtl via miniGPU/tools/unpack2pack.py
+miniGPU/rtl_flat/
+
+# OpenLane outputs and large binary artifacts
+miniGPU/openlane/results/*.gds
+miniGPU/openlane/reports/compare/*.png
+miniGPU/openlane/reports/v1/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Scratch
+/tmp/

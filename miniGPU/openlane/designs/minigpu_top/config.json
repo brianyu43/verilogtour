@@ -1,0 +1,23 @@
+{
+    "DESIGN_NAME": "minigpu_top",
+    "VERILOG_FILES": "dir::src/*.v",
+
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 30.0,
+
+    "FP_SIZING": "absolute",
+    "DIE_AREA": "0 0 1000 1000",
+    "FP_CORE_UTIL": 25,
+    "PL_TARGET_DENSITY": 0.35,
+
+    "SYNTH_STRATEGY": "AREA 0",
+    "SYNTH_MAX_FANOUT": 16,
+
+    "DESIGN_IS_CORE": true,
+
+    "//": "full 4-lane SIMT. Uses flattened RTL (unpacked->packed via unpack2pack.py).",
+    "pdk::sky130*": {
+        "MAX_FANOUT_CONSTRAINT": 16,
+        "FP_CORE_UTIL": 25
+    }
+}

@@ -1,0 +1,24 @@
+// programs/vector_add.hex — Phase 4 final test
+//
+// CUDA kernel equivalent:
+//     __global__ void vadd(int* C, int* A, int* B) {
+//         int i = threadIdx.x;
+//         C[i] = A[i] + B[i];
+//     }
+// Launched with <<<1, 4>>>  (1 block, 4 threads).
+//
+// Memory layout (in DMEM):
+//   A[0..3] at addr 0..3
+//   B[0..3] at addr 16..19
+//   C[0..3] at addr 32..35
+//
+// Instruction format:
+//   [31:28] opcode | [27:24] rd | [23:20] rs1 | [19:16] rs2 | [15:0] imm16
+//   0111 MOVLID  0101 LD  0001 ADD  0110 ST  1111 HALT
+//
+71000000 // MOVLID R1              ; R1 = lane_id  (threadIdx.x)
+52100000 // LD   R2, R1, 0         ; R2 = DMEM[R1 + 0]   = A[lane_id]
+53100010 // LD   R3, R1, 16        ; R3 = DMEM[R1 + 16]  = B[lane_id]
+14230000 // ADD  R4, R2, R3        ; R4 = R2 + R3        = A[i] + B[i]
+60140020 // ST   (R4), R1, 32      ; DMEM[R1 + 32] = R4  → C[lane_id] = R4
+F0000000 // HALT

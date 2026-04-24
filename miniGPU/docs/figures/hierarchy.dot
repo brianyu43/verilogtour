@@ -1,0 +1,53 @@
+// miniGPU-v0 Module Hierarchy Tree
+// 생성: dot -Tsvg hierarchy.dot > hierarchy.svg
+//
+// 목적: 어느 모듈이 어느 모듈을 인스턴스화하는지의 트리 구조.
+digraph minigpu_hier {
+    rankdir=TB;
+    graph [fontname="Helvetica", labelloc="t",
+           label="miniGPU-v0: Module Hierarchy (누가 누구를 인스턴스화하는가)"];
+    node  [fontname="Helvetica", shape=box, style="rounded,filled", fontsize=11];
+    edge  [fontname="Helvetica", fontsize=9];
+
+    top [label="minigpu_top.v\n(top)\nNUM_LANES=4", fillcolor="#FFCDD2"];
+
+    imem    [label="imem.v\n256×32 ROM", fillcolor="#E1BEE7"];
+    dec     [label="decoder.v\n(combinational)", fillcolor="#E1BEE7"];
+    dmem    [label="dmem.v\n256×32, 4-port", fillcolor="#E1BEE7"];
+
+    lane0 [label="lane.v\n(LANE_ID=0)", fillcolor="#C8E6C9"];
+    lane1 [label="lane.v\n(LANE_ID=1)", fillcolor="#C8E6C9"];
+    lane2 [label="lane.v\n(LANE_ID=2)", fillcolor="#C8E6C9"];
+    lane3 [label="lane.v\n(LANE_ID=3)", fillcolor="#C8E6C9"];
+
+    rf0 [label="regfile.v\n8×32b", fillcolor="#FFF9C4"];
+    rf1 [label="regfile.v", fillcolor="#FFF9C4"];
+    rf2 [label="regfile.v", fillcolor="#FFF9C4"];
+    rf3 [label="regfile.v", fillcolor="#FFF9C4"];
+
+    alu0 [label="alu.v\ncombinational", fillcolor="#FFE0B2"];
+    alu1 [label="alu.v", fillcolor="#FFE0B2"];
+    alu2 [label="alu.v", fillcolor="#FFE0B2"];
+    alu3 [label="alu.v", fillcolor="#FFE0B2"];
+
+    // Top level
+    top -> imem [label="u_imem"];
+    top -> dec  [label="u_dec"];
+    top -> dmem [label="u_dmem"];
+    top -> lane0 [label="lanes[0]"];
+    top -> lane1 [label="lanes[1]"];
+    top -> lane2 [label="lanes[2]"];
+    top -> lane3 [label="lanes[3]"];
+
+    // Lane internals
+    lane0 -> rf0  [label="u_rf"];
+    lane0 -> alu0 [label="u_alu"];
+    lane1 -> rf1;  lane1 -> alu1;
+    lane2 -> rf2;  lane2 -> alu2;
+    lane3 -> rf3;  lane3 -> alu3;
+
+    // Rank alignment for visual clarity
+    { rank=same; imem; dec; dmem; }
+    { rank=same; lane0; lane1; lane2; lane3; }
+    { rank=same; rf0; alu0; rf1; alu1; rf2; alu2; rf3; alu3; }
+}

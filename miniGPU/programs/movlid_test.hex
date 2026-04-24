@@ -1,0 +1,13 @@
+// programs/movlid_test.hex — Phase 3 SIMT smoke test
+//
+// Each lane computes:  R3 = lane_id + 100
+// Expected:  lane 0 → R3=100,  lane 1 → 101,  lane 2 → 102,  lane 3 → 103
+//
+// Instruction format:
+//   [31:28] opcode | [27:24] rd | [23:20] rs1 | [19:16] rs2 | [15:0] imm16
+//   0100 ADDI,  0001 ADD,  0111 MOVLID,  1111 HALT
+//
+71000000 // MOVLID R1           ; R1 = lane_id  (lane-specific!)
+42000064 // ADDI   R2, R0, 100  ; R2 = 100       (same in every lane)
+13120000 // ADD    R3, R1, R2   ; R3 = R1+R2 = lane_id + 100
+F0000000 // HALT

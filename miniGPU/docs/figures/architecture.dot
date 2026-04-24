@@ -1,0 +1,117 @@
+// miniGPU-v0 SIMT Architecture Diagram
+// 생성: dot -Tsvg architecture.dot > architecture.svg
+//
+// 목적: "broadcast vs lane-local" 구조를 시각화.
+//   파란 굵은 선  = broadcast  (singleton control → 모든 lane)
+//   빨간 점선    = per-lane DMEM read/write (lane-local)
+//   검은 실선    = 데이터 경로 within a lane / internal
+digraph minigpu_arch {
+    rankdir=TB;
+    compound=true;
+    graph [fontname="Helvetica", labelloc="t", label="miniGPU-v0: 1 warp × 4 lanes SIMT"];
+    node  [fontname="Helvetica", shape=box, style="rounded,filled"];
+    edge  [fontname="Helvetica", fontsize=10];
+
+    // =========================================================
+    // CONTROL PATH — singleton (화면 상단 블록)
+    // =========================================================
+    subgraph cluster_ctrl {
+        label="CONTROL PATH  (SINGLETON — 1 warp)";
+        style="filled,rounded";
+        fillcolor="#E3F2FD";
+        color="#1565C0";
+        fontcolor="#0D47A1";
+
+        pc       [label="PC\n[7:0]\n(flip-flop)",      fillcolor="#BBDEFB"];
+        halt     [label="halted_r\n(flip-flop)",       fillcolor="#BBDEFB"];
+        imem     [label="IMem\n256 × 32b\n(async read ROM)", fillcolor="#90CAF9"];
+        dec      [label="Decoder\n(combinational)\n9 opcodes",  fillcolor="#90CAF9"];
+
+        pc -> imem [label="addr[7:0]"];
+        imem -> dec [label="instr[31:0]"];
+        dec -> halt [label="is_halt", style=dashed, color="#666666"];
+        halt -> pc  [label="freeze pc\nif halted", style=dashed, color="#666666"];
+    }
+
+    // =========================================================
+    // DATAPATH — 4× replicated (화면 중단)
+    // =========================================================
+    subgraph cluster_dp {
+        label="DATAPATH  (REPLICATED ×4)";
+        style="filled,rounded";
+        fillcolor="#FFF8E1";
+        color="#EF6C00";
+        fontcolor="#E65100";
+
+        subgraph cluster_l0 { label="lane[0]  LANE_ID=0"; style=filled; fillcolor="#FFECB3";
+            rf0  [label="regfile\n8×32b",    fillcolor="#FFE082"];
+            alu0 [label="ALU",                fillcolor="#FFE082"];
+            wb0  [label="WB mux",            fillcolor="#FFCC80"];
+            rf0 -> alu0 [label="rs1,rs2"]; alu0 -> wb0; wb0 -> rf0 [label="rd"];
+        }
+        subgraph cluster_l1 { label="lane[1]  LANE_ID=1"; style=filled; fillcolor="#FFECB3";
+            rf1  [label="regfile",           fillcolor="#FFE082"];
+            alu1 [label="ALU",                fillcolor="#FFE082"];
+            wb1  [label="WB mux",            fillcolor="#FFCC80"];
+            rf1 -> alu1; alu1 -> wb1; wb1 -> rf1;
+        }
+        subgraph cluster_l2 { label="lane[2]  LANE_ID=2"; style=filled; fillcolor="#FFECB3";
+            rf2  [label="regfile",           fillcolor="#FFE082"];
+            alu2 [label="ALU",                fillcolor="#FFE082"];
+            wb2  [label="WB mux",            fillcolor="#FFCC80"];
+            rf2 -> alu2; alu2 -> wb2; wb2 -> rf2;
+        }
+        subgraph cluster_l3 { label="lane[3]  LANE_ID=3"; style=filled; fillcolor="#FFECB3";
+            rf3  [label="regfile",           fillcolor="#FFE082"];
+            alu3 [label="ALU",                fillcolor="#FFE082"];
+            wb3  [label="WB mux",            fillcolor="#FFCC80"];
+            rf3 -> alu3; alu3 -> wb3; wb3 -> rf3;
+        }
+    }
+
+    // =========================================================
+    // DMEM — 4-port (화면 하단)
+    // =========================================================
+    dmem [label="DMEM\n256 × 32b\n4-port (4R + 4W)", shape=cylinder, fillcolor="#E0E0E0", style=filled];
+
+    // =========================================================
+    // BROADCAST edges (파란 굵은 선) — decoder가 모든 lane에 같은 값
+    // =========================================================
+    dec -> rf0 [label="rs1/rs2/rd_addr,\nalu_op, imm,\nuse_imm, reg_we,\nis_movlid, is_mem_re", color="#1565C0", penwidth=2.5];
+    dec -> rf1 [color="#1565C0", penwidth=2.5, style=bold];
+    dec -> rf2 [color="#1565C0", penwidth=2.5, style=bold];
+    dec -> rf3 [color="#1565C0", penwidth=2.5, style=bold];
+
+    // =========================================================
+    // PER-LANE DMEM ports (빨간) — lane마다 독립적인 주소/데이터
+    // =========================================================
+    alu0 -> dmem [label="port 0:\naddr, wdata", color="#C62828", penwidth=1.5];
+    alu1 -> dmem [label="port 1", color="#C62828", penwidth=1.5];
+    alu2 -> dmem [label="port 2", color="#C62828", penwidth=1.5];
+    alu3 -> dmem [label="port 3", color="#C62828", penwidth=1.5];
+
+    dmem -> wb0 [label="rdata[0]", color="#C62828", penwidth=1.5, style=dashed];
+    dmem -> wb1 [color="#C62828", penwidth=1.5, style=dashed];
+    dmem -> wb2 [color="#C62828", penwidth=1.5, style=dashed];
+    dmem -> wb3 [color="#C62828", penwidth=1.5, style=dashed];
+
+    // =========================================================
+    // LEGEND
+    // =========================================================
+    subgraph cluster_legend {
+        label="Legend";
+        style="rounded,filled";
+        fillcolor="#FAFAFA";
+        color="#BDBDBD";
+        fontsize=10;
+
+        leg_ctrl [label="SINGLETON\n(1 copy)",    fillcolor="#BBDEFB", fontsize=10];
+        leg_rep  [label="REPLICATED\n(N copies)", fillcolor="#FFE082", fontsize=10];
+        leg_bcast [label="broadcast",              fillcolor="#FFFFFF", shape=plain, fontcolor="#1565C0"];
+        leg_local [label="per-lane",               fillcolor="#FFFFFF", shape=plain, fontcolor="#C62828"];
+
+        leg_ctrl -> leg_rep   [style=invis];
+        leg_rep  -> leg_bcast [style=invis];
+        leg_bcast-> leg_local [style=invis];
+    }
+}

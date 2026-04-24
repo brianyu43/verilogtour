@@ -1,0 +1,30 @@
+// programs/branch_countdown.hex — Phase v1 first branch test
+//
+// Each lane computes R3 = lane_id * 5 using a BNE-based loop (5 iterations).
+// Expected R3 per lane: {0, 5, 10, 15}
+//
+// Pseudo-assembly:
+//          MOVLID R1          ; R1 = lane_id (0..3)
+//          ADDI   R2, R0, 5   ; R2 = 5 (counter)
+//          ADDI   R3, R0, 0   ; R3 = 0 (accumulator)
+//  loop:   ADD    R3, R3, R1  ; R3 += R1
+//          ADDI   R2, R2, -1  ; R2 -= 1
+//          BNE    R2, R0, loop; branch back if R2 != 0 (offset = -2)
+//          HALT
+//
+// Encoding: [31:28]opcode | [27:24]rd | [23:20]rs1 | [19:16]rs2 | [15:0]imm16
+//   opcodes: 0001=ADD  0100=ADDI  0111=MOVLID  1001=BNE  1111=HALT
+//
+// PC execution trace (expected):
+//   0 → 1 → 2 → 3 → 4 → 5 → 3 → 4 → 5 → 3 → 4 → 5 → 3 → 4 → 5 → 3 → 4 → 5 → 6
+//                     ↑___________↑___________↑___________↑___________↑
+//                     iter1       iter2       iter3       iter4       iter5
+//   Total cycles from pc=0 to halt latch: 19 (incl. reset release)
+//
+71000000 // PC=0: MOVLID R1           ; R1 = lane_id
+42000005 // PC=1: ADDI   R2, R0, 5    ; R2 = 5
+43000000 // PC=2: ADDI   R3, R0, 0    ; R3 = 0
+13310000 // PC=3: ADD    R3, R3, R1   ; (loop body) R3 += R1
+4220FFFF // PC=4: ADDI   R2, R2, -1   ; R2 -= 1
+9020FFFE // PC=5: BNE    R2, R0, -2   ; if R2 != 0 goto PC=3
+F0000000 // PC=6: HALT
